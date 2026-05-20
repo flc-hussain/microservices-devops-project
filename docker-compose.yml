@@ -1,0 +1,172 @@
+services:
+  mongodb:
+    image: mongo:7
+    container_name: ecommerce-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - ecommerce-net
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  user-service:
+    build: ./src/user-service
+    image: ecommerce/user-service:v1.0.0
+    container_name: ecommerce-user-service
+    restart: unless-stopped
+    ports:
+      - "4001:4001"
+    environment:
+      NODE_ENV: development
+      PORT: 4001
+      MONGO_URI: mongodb://mongodb:27017/ecommerce_users
+      JWT_SECRET: local-super-secret-change-me
+      CORS_ORIGIN: http://localhost:3000
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - ecommerce-net
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  product-service:
+    build: ./src/product-service
+    image: ecommerce/product-service:v1.0.0
+    container_name: ecommerce-product-service
+    restart: unless-stopped
+    ports:
+      - "4002:4002"
+    environment:
+      NODE_ENV: development
+      PORT: 4002
+      MONGO_URI: mongodb://mongodb:27017/ecommerce_products
+      JWT_SECRET: local-super-secret-change-me
+      CORS_ORIGIN: http://localhost:3000
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - ecommerce-net
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4002/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  order-service:
+    build: ./src/order-service
+    image: ecommerce/order-service:v1.0.0
+    container_name: ecommerce-order-service
+    restart: unless-stopped
+    ports:
+      - "4003:4003"
+    environment:
+      NODE_ENV: development
+      PORT: 4003
+      MONGO_URI: mongodb://mongodb:27017/ecommerce_orders
+      JWT_SECRET: local-super-secret-change-me
+      PRODUCT_SERVICE_URL: http://product-service:4002
+      CORS_ORIGIN: http://localhost:3000
+      RABBITMQ_URL: disabled
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      product-service:
+        condition: service_healthy
+    networks:
+      - ecommerce-net
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4003/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  notification-service:
+    build: ./src/notification-service
+    image: ecommerce/notification-service:v1.0.0
+    container_name: ecommerce-notification-service
+    restart: unless-stopped
+    ports:
+      - "4004:4004"
+    environment:
+      NODE_ENV: development
+      PORT: 4004
+      SMTP_HOST: smtp.example.com
+      SMTP_PORT: 587
+      SMTP_USER: local@example.com
+      SMTP_PASS: local-password
+      NOTIFICATION_FROM: noreply@ecommerce.local
+      CORS_ORIGIN: http://localhost:3000
+      RABBITMQ_URL: disabled
+    networks:
+      - ecommerce-net
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4004/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  frontend:
+    build: ./src/frontend
+    image: ecommerce/frontend:v1.0.0
+    container_name: ecommerce-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      user-service:
+        condition: service_healthy
+      product-service:
+        condition: service_healthy
+      order-service:
+        condition: service_healthy
+    networks:
+      - ecommerce-net
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: ecommerce-prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    networks:
+      - ecommerce-net
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: ecommerce-grafana
+    restart: unless-stopped
+    ports:
+      - "3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - grafana-data:/var/lib/grafana
+    networks:
+      - ecommerce-net
+
+volumes:
+  mongo-data:
+  grafana-data:
+
+networks:
+  ecommerce-net:
+    driver: bridge

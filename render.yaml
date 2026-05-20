@@ -1,0 +1,53 @@
+services:
+  - type: web
+    name: cloudshop-frontend
+    env: docker
+    rootDir: src/frontend
+    plan: free
+    autoDeploy: true
+  - type: web
+    name: cloudshop-user-service
+    env: docker
+    rootDir: src/user-service
+    plan: free
+    envVars:
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+  - type: web
+    name: cloudshop-product-service
+    env: docker
+    rootDir: src/product-service
+    plan: free
+    envVars:
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+  - type: web
+    name: cloudshop-order-service
+    env: docker
+    rootDir: src/order-service
+    plan: free
+    envVars:
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: PRODUCT_SERVICE_URL
+        sync: false
+  - type: web
+    name: cloudshop-notification-service
+    env: docker
+    rootDir: src/notification-service
+    plan: free
+    envVars:
+      - key: RABBITMQ_URL
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false

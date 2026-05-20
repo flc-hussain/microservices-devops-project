@@ -1,0 +1,22 @@
+name: Staging CI
+on:
+  push:
+    branches: ['release/**']
+  pull_request:
+    branches: ['release/**']
+jobs:
+  lint-test-build:
+    runs-on: ubuntu-latest
+    environment: staging
+    strategy:
+      matrix:
+        service: [frontend, user-service, product-service, order-service, notification-service]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: cd src/${{ matrix.service }} && npm install
+      - run: cd src/${{ matrix.service }} && npm run lint
+      - run: cd src/${{ matrix.service }} && npm test
+      - if: matrix.service == 'frontend'
+        run: cd src/frontend && npm run build
